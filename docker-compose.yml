@@ -1,0 +1,27 @@
+services:
+  db:
+    image: postgres:16
+    environment: {POSTGRES_USER: smm, POSTGRES_PASSWORD: smm, POSTGRES_DB: smm}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U smm"], interval: 5s, retries: 10}
+  redis:
+    image: redis:7
+  migrate:
+    build: .
+    env_file: .env
+    command: alembic upgrade head
+    depends_on: {db: {condition: service_healthy}}
+  bot:            # long-polling mode (simplest; use `api` with a webhook URL for production)
+    build: .
+    env_file: .env
+    command: python -m app.bot.main
+    restart: unless-stopped
+    depends_on: {migrate: {condition: service_completed_successfully}, redis: {condition: service_started}}
+  api:            # FastAPI: /health, /webhook/telegram, OAuth callbacks (later phases)
+    build: .
+    env_file: .env
+    ports: ["8000:8000"]
+    restart: unless-stopped
+    depends_on: {migrate: {condition: service_completed_successfully}, redis: {condition: service_started}}
+volumes:
+  pgdata:
