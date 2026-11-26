@@ -7,6 +7,7 @@ from aiogram.types import Update
 from fastapi import FastAPI, Header, HTTPException, Request
 
 from app.bot.main import build_bot, build_dispatcher
+from app.api.oauth import router as oauth_router
 from app.config import get_settings
 from app.security import setup_logging
 
@@ -25,12 +26,20 @@ async def lifespan(app: FastAPI):
         await app.state.bot.set_webhook(s.telegram_webhook_url, secret_token=s.telegram_webhook_secret,
                                         allowed_updates=app.state.dp.resolve_used_update_types())
         log.info("Webhook registered")
+        from app.services.youtube_flow import resume_pending_uploads
+        try:
+            n = await resume_pending_uploads(app.state.bot)
+            if n:
+                log.info("Resumed %s pending upload(s)", n)
+        except Exception:
+            log.exception("Could not resume pending uploads")
     yield
     if app.state.bot:
         await app.state.bot.session.close()
 
 
 app = FastAPI(title="AI Social Media Manager", lifespan=lifespan)
+app.include_router(oauth_router)
 
 
 @app.get("/health")

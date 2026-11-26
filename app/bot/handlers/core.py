@@ -1,16 +1,19 @@
 from aiogram import F, Router
 from aiogram.filters import Command
+from aiogram.fsm.context import FSMContext
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot import keyboards as kb
 from app.db import models as m
-from app.services import core
+from app.services import connect as connect_svc
+from app.services import core, youtube_flow
 
 router = Router(name="core")
 
 PHASES = {  # honest status: commands that exist in the spec but are not built yet
-    "upload_youtube": "Phase 2", "schedule_youtube": "Phase 2", "youtube_comments": "Phase 3",
+    "youtube_comments": "Phase 3",
     "telegram_post": "Phase 4", "instagram_post": "Phase 5", "instagram_reel": "Phase 5",
     "add_product": "Phase 6", "products": "Phase 6", "promote": "Phase 6",
     "content_calendar": "Phase 7", "analytics": "Phase 7", "auto_reply": "Phase 3",
@@ -18,11 +21,11 @@ PHASES = {  # honest status: commands that exist in the spec but are not built y
 
 HELP = (
     "<b>AI Social Media Manager</b>\n\n"
-    "Available now (Phase 1):\n"
+    "Available now:\n/upload_youtube – upload a video (every field editable)\n/schedule_youtube – upload + scheduled publish\n"
     "/start – main menu\n/dashboard – overview\n/automation_settings – mode + STOP\n"
     "/pending_approvals – items waiting for you\n/connect_accounts – how account linking works\n"
     "/cancel_task – cancel your running/queued tasks\n\n"
-    "Planned (not built yet): /upload_youtube /schedule_youtube /youtube_comments /telegram_post "
+    "Planned (not built yet): /youtube_comments /telegram_post "
     "/instagram_post /instagram_reel /add_product /products /promote /content_calendar /analytics /auto_reply"
 )
 
@@ -86,20 +89,24 @@ async def approvals(msg: Message, session: AsyncSession):
 
 
 @router.message(Command("connect_accounts"))
-async def connect(msg: Message):
-    await msg.answer(
-        "Accounts connect through OAuth 2.0 in your browser (Google for YouTube, Meta for Instagram). "
-        "You will never send passwords or tokens to this bot.\n\n"
-        "OAuth connection flows arrive in Phase 2 (YouTube) and Phase 5 (Instagram). "
-        "For the Telegram channel (Phase 4), add this bot as a channel admin with only 'Post messages' "
-        "(plus 'Edit messages' if you want edits).")
+async def connect(msg: Message, user: m.User):
+    url, reason = connect_svc.google_connect_url(user.telegram_id)
+    if url:
+        await msg.answer("Connect YouTube through Google's own sign-in (I never see your password; tokens are stored encrypted).",
+                         reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🔗 Connect YouTube", url=url)]]))
+    else:
+        await msg.answer(f"⚠️ {reason}")
+    await msg.answer("Instagram connects in Phase 5. For your Telegram channel (Phase 4), add this bot as a channel admin "
+                     "with only 'Post messages' (plus 'Edit messages' if you want edits).")
 
 
 @router.message(Command("cancel_task"))
-async def cancel(msg: Message, session: AsyncSession, user: m.User):
-    n = await core.cancel_active_tasks(session, user.id)
-    await core.audit(session, "task.cancel", user.id, user.telegram_id, {"count": n})
-    await msg.answer(f"Cancelled {n} task(s)." if n else "You have no active tasks.")
+async def cancel(msg: Message, state: FSMContext, session: AsyncSession, user: m.User):
+    had_flow = await state.get_state() is not None
+    await state.clear()
+    n = await core.cancel_active_tasks(session, user.id) + youtube_flow.cancel_uploads()
+    await core.audit(session, "task.cancel", user.id, user.telegram_id, {"count": n, "flow": had_flow})
+    await msg.answer(f"Cancelled {n} task(s)." if n or had_flow else "You have no active tasks.")
 
 
 @router.message(Command(*PHASES.keys()))
@@ -141,11 +148,13 @@ async def on_nav(cb: CallbackQuery, session: AsyncSession, user: m.User):
         items = await core.pending_approvals(session)
         body = "\n".join(f"#{d.id} · {d.platform}/{d.kind}" for d in items) or "✅ Nothing is waiting for approval."
         await cb.message.edit_text(f"<b>Pending approvals</b>\n{body}", reply_markup=kb.main_menu(await _stopped(session, user)))
+    elif target == "youtube":
+        await cb.message.edit_text("<b>YouTube</b>", reply_markup=kb.youtube_menu())
     elif target == "connect":
         await cb.answer("Use /connect_accounts for instructions.", show_alert=True)
         return
     else:
-        phase = {"youtube": "Phase 2", "instagram": "Phase 5", "telegram": "Phase 4",
+        phase = {"instagram": "Phase 5", "telegram": "Phase 4",
                  "products": "Phase 6", "calendar": "Phase 7"}.get(target, "a later phase")
         await cb.answer(f"Not built yet — scheduled for {phase}.", show_alert=True)
         return

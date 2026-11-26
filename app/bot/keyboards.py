@@ -27,3 +27,11 @@ def automation_menu(mode: str, stopped: bool) -> InlineKeyboardMarkup:
         [stop_btn],
         [B(text="⬅️ Menu", callback_data="nav:menu")],
     ])
+
+
+def youtube_menu() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [B(text="⬆️ Upload now", callback_data="yt:new:0"), B(text="🗓 Schedule", callback_data="yt:new:1")],
+        [B(text="📋 My uploads", callback_data="yt:queue"), B(text="🔗 Reconnect Google", callback_data="yt:connect")],
+        [B(text="⬅️ Menu", callback_data="nav:menu")],
+    ])

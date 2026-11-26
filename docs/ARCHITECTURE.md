@@ -24,7 +24,7 @@ Telegram ──► aiogram (polling OR FastAPI webhook, secret-verified)
 | # | Scope | Status |
 |---|-------|--------|
 | 1 | Bot, admin auth, menu, automation modes, STOP, audit log, schema, Docker | **Done and tested** |
-| 2 | Google OAuth, S3 intake, resumable YouTube upload, AI metadata, scheduling | Not started |
+| 2 | Google OAuth, large-file intake, resumable YouTube upload, scheduling, retry/resume, editable metadata | **Done and tested** (AI metadata deferred until an OpenAI key exists) |
 | 3 | YouTube comments: fetch, classify, suggest, approve, moderate | Not started |
 | 4 | Telegram channel posts/polls/schedule | Not started |
 | 5 | Instagram publishing + comments (needs Professional account + Meta app review) | Not started |

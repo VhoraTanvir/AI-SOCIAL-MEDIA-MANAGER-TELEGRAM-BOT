@@ -1,6 +1,6 @@
 # AI Social Media Manager – Telegram Bot
 
-Status: **Phase 1 of 8 complete** (see docs/ARCHITECTURE.md). YouTube, Instagram, Telegram-channel, product and AI features are NOT implemented yet; the bot says so instead of pretending.
+Status: **Phases 1–2 of 8 complete** (YouTube upload/schedule works; AI-generated metadata needs an OpenAI key and is not enabled) (see docs/ARCHITECTURE.md). YouTube comments, Instagram, Telegram-channel, product, calendar and AI features are NOT implemented yet; the bot says so instead of pretending.
 
 ## Setup
 1. Create a bot with @BotFather; get your numeric user ID from @userinfobot.
@@ -17,3 +17,6 @@ DATABASE_URL=sqlite+aiosqlite:///./dev.db alembic upgrade head
 python -m app.bot.main
 python -m pytest
 ```
+
+## Connect YouTube
+See docs/GOOGLE_SETUP.md (Google Cloud setup, redirect URI, quotas, the unaudited-project private-upload rule).
